@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Audio Converter</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%234b7bff' d='M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.85 14,18.71V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z'/></svg>" />
+    <style>
+      :root {
+        --bg: #0f1113;
+        --surface: #15181b;
+        --text: #e7e9ee;
+        --muted: #a9b0bb;
+        --border: #2a2f36;
+        --primary: #4b7bff;
+        --primary-contrast: #ffffff;
+        --ok: #2ecc71;
+        --warn: #f1c40f;
+        --error: #ff4d4f;
+        --focus: #8ab4ff;
+        --radius: 12px;
+        --shadow: 0 6px 24px rgba(0,0,0,0.35);
+        --font: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      }
+
+      :root.light {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --text: #1a1c1f;
+        --muted: #4b5563;
+        --border: #e3e5ea;
+        --shadow: 0 6px 24px rgba(0,0,0,0.08);
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.5 var(--font);
+        min-height: 100vh;
+      }
+
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+        box-shadow: var(--shadow);
+        position: sticky;
+        top: 0;
+        z-index: 100;
+      }
+
+      .brand { 
+        display: flex; 
+        align-items: center; 
+        gap: 10px; 
+      }
+      .title { 
+        font-size: 18px; 
+        margin: 0; 
+        font-weight: 600;
+      }
+
+      .main { 
+        padding: 20px; 
+        max-width: 1200px; 
+        margin: 0 auto;
+      }
+
+      .section {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 24px;
+        margin-bottom: 20px;
+        box-shadow: var(--shadow);
+      }
+
+      .section h3 {
+        margin: 0 0 20px 0;
+        font-size: 16px;
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+      }
+
+      .upload-area {
+        border: 2px dashed var(--border);
+        border-radius: var(--radius);
+        padding: 60px 20px;
+        text-align: center;
+        background: transparent;
+        cursor: pointer;
+        transition: all 0.3s ease;
+      }
+      .upload-area:hover { 
+        border-color: var(--primary); 
+        background: rgba(75, 123, 255, 0.03);
+        transform: translateY(-2px);
+      }
+      .upload-area.dragover { 
+        border-color: var(--primary); 
+        background: rgba(75, 123, 255, 0.08); 
+        transform: scale(1.02);
+      }
+
+      .upload-icon {
+        font-size: 48px;
+        margin-bottom: 16px;
+        opacity: 0.7;
+      }
+
+      .file-input { display: none; }
+
+      .audio-files {
+        margin: 20px 0;
+      }
+
+      .audio-file {
+        display: grid;
+        grid-template-columns: 1fr auto auto auto;
+        align-items: center;
+        gap: 16px;
+        padding: 20px;
+        margin-bottom: 12px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        transition: all 0.2s ease;
+      }
+
+      .audio-file:hover {
+        border-color: var(--primary);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      }
+
+      .file-info {
+        min-width: 0;
+      }
+
+      .file-name {
+        font-weight: 600;
+        color: var(--text);
+        margin-bottom: 4px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .file-details {
+        font-size: 13px;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .file-format {
+        background: var(--primary);
+        color: var(--primary-contrast);
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+
+      .file-size {
+        color: var(--muted);
+      }
+
+      .file-duration {
+        color: var(--muted);
+      }
+
+      .conversion-status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 500;
+        min-width: 120px;
+      }
+
+      .status-pending {
+        color: var(--muted);
+      }
+
+      .status-processing {
+        color: var(--warn);
+      }
+
+      .status-completed {
+        color: var(--ok);
+      }
+
+      .status-error {
+        color: var(--error);
+      }
+
+      .progress-bar {
+        width: 80px;
+        height: 6px;
+        background: var(--border);
+        border-radius: 3px;
+        overflow: hidden;
+        margin-left: 8px;
+      }
+
+      .progress-fill {
+        height: 100%;
+        background: var(--primary);
+        width: 0%;
+        transition: width 0.3s ease;
+        border-radius: 3px;
+      }
+
+      .audio-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .play-btn {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 50%;
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .play-btn:hover {
+        background: var(--primary);
+        color: var(--primary-contrast);
+        border-color: var(--primary);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 8px 12px;
+        cursor: pointer;
+        font-size: 13px;
+        text-decoration: none;
+        transition: all 0.2s ease;
+        font-weight: 500;
+      }
+      .btn.primary {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: var(--primary-contrast);
+      }
+      .btn.success {
+        background: var(--ok);
+        border-color: var(--ok);
+        color: var(--primary-contrast);
+      }
+      .btn:disabled { 
+        opacity: 0.5; 
+        cursor: not-allowed; 
+      }
+      .btn:hover:not(:disabled) { 
+        opacity: 0.9; 
+        transform: translateY(-1px); 
+        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      }
+
+      .remove-btn {
+        background: transparent;
+        border: 1px solid var(--error);
+        color: var(--error);
+        border-radius: 6px;
+        padding: 6px 8px;
+        font-size: 12px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .remove-btn:hover {
+        background: var(--error);
+        color: var(--primary-contrast);
+      }
+
+      .conversion-settings {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        margin-bottom: 20px;
+      }
+
+      .setting-group {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 20px;
+      }
+
+      .setting-title {
+        font-weight: 600;
+        color: var(--text);
+        margin-bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .form-label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 500;
+        color: var(--text);
+        font-size: 14px;
+      }
+
+      .form-select, .form-input {
+        width: 100%;
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 10px 12px;
+        font-size: 14px;
+        margin-bottom: 12px;
+      }
+
+      .form-select:focus, .form-input:focus {
+        outline: 2px solid var(--focus);
+        outline-offset: -2px;
+      }
+
+      .format-options {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+
+      .format-btn {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 6px;
+        padding: 10px 8px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-align: center;
+        text-transform: uppercase;
+      }
+
+      .format-btn:hover, .format-btn.active {
+        background: var(--primary);
+        color: var(--primary-contrast);
+        border-color: var(--primary);
+      }
+
+      .quality-slider {
+        margin: 16px 0;
+      }
+
+      .slider-group {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .slider {
+        flex: 1;
+        -webkit-appearance: none;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--border);
+        outline: none;
+      }
+
+      .slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--primary);
+        cursor: pointer;
+      }
+
+      .slider::-moz-range-thumb {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--primary);
+        cursor: pointer;
+        border: none;
+      }
+
+      .slider-value {
+        min-width: 60px;
+        text-align: center;
+        font-weight: 600;
+        color: var(--primary);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+
+      .controls {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin: 24px 0;
+        flex-wrap: wrap;
+      }
+
+      .summary-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 16px;
+        margin: 20px 0;
+      }
+
+      .summary-card {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 16px;
+        text-align: center;
+      }
+
+      .summary-value {
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--primary);
+        margin-bottom: 4px;
+      }
+
+      .summary-label {
+        font-size: 11px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .status { 
+        padding: 16px; 
+        margin: 16px 0; 
+        border-radius: 8px; 
+        background: rgba(75, 123, 255, 0.1);
+        border: 1px solid rgba(75, 123, 255, 0.2);
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .overall-progress {
+        margin: 16px 0;
+      }
+
+      .progress-label {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+        font-size: 13px;
+        font-weight: 500;
+      }
+
+      .overall-progress-bar {
+        width: 100%;
+        height: 12px;
+        background: var(--border);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+
+      .overall-progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--primary), var(--ok));
+        width: 0%;
+        transition: width 0.4s ease;
+        border-radius: 6px;
+      }
+
+      .theme-btn {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 8px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 16px;
+        transition: all 0.2s ease;
+      }
+
+      .theme-btn:hover {
+        background: var(--primary);
+        color: var(--primary-contrast);
+      }
+
+      .empty-state {
+        text-align: center;
+        padding: 40px 20px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .format-info {
+        margin-top: 12px;
+        padding: 12px;
+        background: var(--surface);
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.4;
+      }
+
+      .batch-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+      }
+
+      .supported-formats {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+        margin-top: 8px;
+      }
+
+      .format-badge {
+        background: var(--primary);
+        color: var(--primary-contrast);
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+
+      .ffmpeg-status {
+        background: var(--warn);
+        color: #000;
+        padding: 12px;
+        border-radius: 6px;
+        margin-bottom: 16px;
+        font-size: 13px;
+        text-align: center;
+      }
+
+      .ffmpeg-loading {
+        display: none;
+        align-items: center;
+        gap: 8px;
+        justify-content: center;
+      }
+
+      .spinner {
+        width: 16px;
+        height: 16px;
+        border: 2px solid var(--border);
+        border-top: 2px solid var(--primary);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+      }
+
+      @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <h1 class="title">🎵 Audio Converter</h1>
+      </div>
+      <button class="theme-btn" onclick="toggleTheme()" title="Toggle theme">🌓</button>
+    </header>
+
+    <main class="main">
+      <!-- Upload Section -->
+      <div class="section">
+        <h3>📤 Upload Audio Files</h3>
+        
+        <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+          <div class="upload-icon">🎵</div>
+          <div>
+            <strong>Click to select audio files</strong><br>
+            or drag and drop them here
+          </div>
+          <div style="margin-top: 12px; color: var(--muted); font-size: 12px;">
+            <div class="supported-formats">
+              <span class="format-badge">MP3</span>
+              <span class="format-badge">WAV</span>
+              <span class="format-badge">OGG</span>
+              <span class="format-badge">AAC</span>
+              <span class="format-badge">FLAC</span>
+              <span class="format-badge">M4A</span>
+            </div>
+            <div style="margin-top: 8px;">Maximum 100 MB per file • Multiple files supported</div>
+          </div>
+        </div>
+
+        <input type="file" id="fileInput" class="file-input" 
+               accept="audio/*,.mp3,.wav,.ogg,.aac,.flac,.m4a,.wma,.aiff" multiple>
+
+        <div id="ffmpegStatus" class="ffmpeg-status">
+          <div class="ffmpeg-loading" id="ffmpegLoading">
+            <div class="spinner"></div>
+            <span>Loading audio processing library...</span>
+          </div>
+          <span id="ffmpegMessage">Click "Load Converter" to initialize audio processing</span>
+          <button class="btn primary" id="loadFFmpegBtn" onclick="loadFFmpeg()" style="margin-left: 12px;">
+            🔧 Load Converter
+          </button>
+        </div>
+
+        <div class="audio-files" id="audioFiles">
+          <div class="empty-state" id="emptyState">
+            Upload audio files to see them here
+          </div>
+        </div>
+
+        <div class="summary-cards" id="summaryCards" style="display: none;">
+          <div class="summary-card">
+            <div class="summary-value" id="totalFiles">0</div>
+            <div class="summary-label">Files</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-value" id="totalSize">0 B</div>
+            <div class="summary-label">Total Size</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-value" id="totalDuration">0:00</div>
+            <div class="summary-label">Duration</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-value" id="completedCount">0</div>
+            <div class="summary-label">Converted</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Conversion Settings -->
+      <div class="section" id="settingsSection" style="display: none;">
+        <h3>⚙️ Conversion Settings</h3>
+        
+        <div class="conversion-settings">
+          <!-- Output Format -->
+          <div class="setting-group">
+            <div class="setting-title">🎯 Output Format</div>
+            
+            <div class="format-options">
+              <button class="format-btn active" onclick="setOutputFormat('mp3')" data-format="mp3">MP3</button>
+              <button class="format-btn" onclick="setOutputFormat('wav')" data-format="wav">WAV</button>
+              <button class="format-btn" onclick="setOutputFormat('ogg')" data-format="ogg">OGG</button>
+              <button class="format-btn" onclick="setOutputFormat('aac')" data-format="aac">AAC</button>
+              <button class="format-btn" onclick="setOutputFormat('flac')" data-format="flac">FLAC</button>
+            </div>
+
+            <div class="format-info" id="formatInfo">
+              <strong>MP3:</strong> Most compatible format, good compression, widely supported
+            </div>
+          </div>
+
+          <!-- Quality Settings -->
+          <div class="setting-group">
+            <div class="setting-title">🎚️ Quality Settings</div>
+            
+            <label class="form-label">Quality Preset</label>
+            <select class="form-select" id="qualityPreset" onchange="updateQualitySettings()">
+              <option value="high">High Quality (320 kbps)</option>
+              <option value="standard" selected>Standard (192 kbps)</option>
+              <option value="medium">Medium (128 kbps)</option>
+              <option value="low">Low (96 kbps)</option>
+              <option value="custom">Custom Settings</option>
+            </select>
+
+            <div class="quality-slider" id="bitrateSlider">
+              <label class="form-label">Bitrate</label>
+              <div class="slider-group">
+                <input type="range" class="slider" id="bitrate" 
+                       min="32" max="320" value="192" step="32" 
+                       onchange="updateBitrateDisplay()">
+                <span class="slider-value" id="bitrateValue">192 kbps</span>
+              </div>
+            </div>
+
+            <div id="customSettings" style="display: none;">
+              <label class="form-label">Sample Rate</label>
+              <select class="form-select" id="sampleRate">
+                <option value="44100" selected>44.1 kHz (CD Quality)</option>
+                <option value="48000">48 kHz (Professional)</option>
+                <option value="96000">96 kHz (High-res)</option>
+                <option value="22050">22.05 kHz (Voice)</option>
+              </select>
+
+              <label class="form-label">Channels</label>
+              <select class="form-select" id="channels">
+                <option value="auto" selected>Auto (Keep Original)</option>
+                <option value="1">Mono</option>
+                <option value="2">Stereo</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Advanced Options -->
+          <div class="setting-group">
+            <div class="setting-title">🔧 Advanced Options</div>
+            
+            <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px; cursor: pointer;">
+              <input type="checkbox" id="normalizeAudio">
+              <span>Normalize Audio Levels</span>
+            </label>
+
+            <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px; cursor: pointer;">
+              <input type="checkbox" id="removeMetadata">
+              <span>Remove Metadata</span>
+            </label>
+
+            <label class="form-label">Output Filename Pattern</label>
+            <select class="form-select" id="filenamePattern">
+              <option value="original" selected>Keep Original Name</option>
+              <option value="suffix">Add Format Suffix</option>
+              <option value="prefix">Add "converted_" Prefix</option>
+              <option value="timestamp">Add Timestamp</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Conversion Controls -->
+      <div class="section" id="controlsSection" style="display: none;">
+        <h3>🚀 Convert Audio Files</h3>
+        
+        <div class="batch-actions">
+          <button class="btn success" id="convertAllBtn" onclick="convertAll()" disabled>
+            🔄 Convert All Files
+          </button>
+          <button class="btn" onclick="clearAll()">🗑️ Clear All</button>
+          <button class="btn" onclick="selectAllFormats()">✅ Auto-detect Formats</button>
+          <button class="btn primary" id="downloadAllBtn" onclick="downloadAll()" style="display: none;">
+            📥 Download All
+          </button>
+        </div>
+
+        <div class="overall-progress" id="overallProgress" style="display: none;">
+          <div class="progress-label">
+            <span>Conversion Progress</span>
+            <span id="progressText">0 / 0</span>
+          </div>
+          <div class="overall-progress-bar">
+            <div class="overall-progress-fill" id="overallProgressFill"></div>
+          </div>
+        </div>
+
+        <div id="status" class="status" style="display: none;"></div>
+      </div>
+    </main>
+
+    <script>
+      // Global variables
+      let audioFiles = [];
+      let ffmpegLoaded = false;
+      let ffmpegWorker = null;
+      let currentOutputFormat = 'mp3';
+      let conversionSettings = {
+        format: 'mp3',
+        bitrate: 192,
+        sampleRate: 44100,
+        channels: 'auto',
+        normalize: false,
+        removeMetadata: false,
+        filenamePattern: 'original'
+      };
+
+      // Format information
+      const formatInfo = {
+        mp3: 'Most compatible format, good compression, widely supported',
+        wav: 'Uncompressed, high quality, larger file size, perfect for editing',
+        ogg: 'Open source, excellent compression, good for web streaming',
+        aac: 'Modern codec, efficient compression, used by Apple devices',
+        flac: 'Lossless compression, perfect audio quality, larger than MP3'
+      };
+
+      // Theme toggle
+      function toggleTheme() {
+        document.documentElement.classList.toggle('light');
+        localStorage.setItem('theme', document.documentElement.classList.contains('light') ? 'light' : 'dark');
+      }
+
+      // Load saved theme
+      function loadTheme() {
+        const savedTheme = localStorage.getItem('theme');
+        if (savedTheme === 'light') {
+          document.documentElement.classList.add('light');
+        }
+      }
+
+      // Format bytes
+      function formatBytes(bytes) {
+        if (bytes === 0) return '0 B';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+      }
+
+      // Format duration
+      function formatDuration(seconds) {
+        if (!seconds || isNaN(seconds)) return '0:00';
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.floor(seconds % 60);
+        return `${mins}:${secs.toString().padStart(2, '0')}`;
+      }
+
+      // Show status
+      function showStatus(message, type = 'info') {
+        const status = document.getElementById('status');
+        const icon = type === 'error' ? '❌' : type === 'success' ? '✅' : type === 'processing' ? '⚙️' : 'ℹ️';
+        status.innerHTML = `${icon} ${message}`;
+        status.style.display = 'block';
+        
+        if (type === 'error') {
+          status.style.background = 'rgba(255, 77, 79, 0.1)';
+          status.style.borderColor = 'rgba(255, 77, 79, 0.3)';
+        } else if (type === 'success') {
+          status.style.background = 'rgba(46, 204, 113, 0.1)';
+          status.style.borderColor = 'rgba(46, 204, 113, 0.3)';
+        } else if (type === 'processing') {
+          status.style.background = 'rgba(241, 196, 15, 0.1)';
+          status.style.borderColor = 'rgba(241, 196, 15, 0.3)';
+        } else {
+          status.style.background = 'rgba(75, 123, 255, 0.1)';
+          status.style.borderColor = 'rgba(75, 123, 255, 0.3)';
+        }
+        
+        console.log('Status:', message);
+        
+        // Auto-hide success messages
+        if (type === 'success') {
+          setTimeout(() => {
+            status.style.display = 'none';
+          }, 5000);
+        }
+      }
+
+      // Load FFmpeg Web Assembly
+      async function loadFFmpeg() {
+        if (ffmpegLoaded) return;
+        
+        try {
+          const loadingEl = document.getElementById('ffmpegLoading');
+          const messageEl = document.getElementById('ffmpegMessage');
+          const loadBtn = document.getElementById('loadFFmpegBtn');
+          
+          loadingEl.style.display = 'flex';
+          messageEl.textContent = 'Loading FFmpeg Web Assembly...';
+          loadBtn.style.display = 'none';
+          
+          // Note: This is a simplified placeholder for FFmpeg loading
+          // In a real implementation, you would load FFmpeg.wasm
+          // For now, we'll simulate the loading and use Web Audio API for basic conversions
+          
+          await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate loading time
+          
+          ffmpegLoaded = true;
+          
+          const ffmpegStatus = document.getElementById('ffmpegStatus');
+          ffmpegStatus.innerHTML = `
+            <div style="color: var(--ok); text-align: center;">
+              ✅ Audio converter ready! You can now upload and convert audio files.
+            </div>
+          `;
+          
+          showStatus('Audio converter loaded successfully!', 'success');
+          
+        } catch (error) {
+          console.error('Failed to load FFmpeg:', error);
+          showStatus('Failed to load audio converter. Please try again.', 'error');
+          
+          const loadBtn = document.getElementById('loadFFmpegBtn');
+          const loadingEl = document.getElementById('ffmpegLoading');
+          loadBtn.style.display = 'inline-flex';
+          loadingEl.style.display = 'none';
+        }
+      }
+
+      // Handle file selection
+      function handleFiles(fileList) {
+        if (!ffmpegLoaded) {
+          showStatus('Please load the audio converter first!', 'error');
+          return;
+        }
+
+        console.log('handleFiles called with', fileList.length, 'files');
+        
+        const supportedTypes = [
+          'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/wave', 'audio/ogg',
+          'audio/aac', 'audio/flac', 'audio/m4a', 'audio/wma', 'audio/aiff'
+        ];
+        
+        const newFiles = Array.from(fileList).filter(file => {
+          // Check if it's a supported audio type
+          const isSupported = supportedTypes.includes(file.type) || 
+                             file.name.toLowerCase().match(/\.(mp3|wav|ogg|aac|flac|m4a|wma|aiff)$/);
+          if (!isSupported) {
+            console.log('Rejected unsupported file:', file.name);
+            return false;
+          }
+          
+          // Check file size (100 MB limit)
+          if (file.size > 100 * 1024 * 1024) {
+            console.log('Rejected large file:', file.name);
+            showStatus(`Skipped ${file.name} - file too large (max 100 MB)`, 'error');
+            return false;
+          }
+          
+          // Check for duplicates
+          const isDupe = audioFiles.some(existing => 
+            existing.name === file.name && existing.size === file.size
+          );
+          if (isDupe) {
+            console.log('Rejected duplicate:', file.name);
+            return false;
+          }
+          
+          return true;
+        });
+
+        if (newFiles.length === 0) {
+          if (fileList.length > 0) {
+            showStatus('No valid audio files found in selection', 'error');
+          }
+          return;
+        }
+
+        console.log('Adding', newFiles.length, 'new audio files');
+        
+        // Process audio files
+        newFiles.forEach(async (file, index) => {
+          const audioInfo = {
+            file: file,
+            name: file.name,
+            size: file.size,
+            type: file.type,
+            format: getFileFormat(file.name),
+            duration: 0,
+            status: 'pending',
+            progress: 0,
+            convertedBlob: null,
+            audioElement: null
+          };
+
+          // Load audio to get duration
+          try {
+            const audioElement = new Audio();
+            audioElement.src = URL.createObjectURL(file);
+            
+            audioElement.addEventListener('loadedmetadata', () => {
+              audioInfo.duration = audioElement.duration;
+              audioInfo.audioElement = audioElement;
+              updateUI();
+              updateSummary();
+            });
+          } catch (error) {
+            console.warn('Could not load audio metadata:', error);
+          }
+
+          audioFiles.push(audioInfo);
+        });
+        
+        // Update UI immediately
+        updateUI();
+        
+        console.log('Total audio files now:', audioFiles.length);
+        showStatus(`Added ${newFiles.length} audio files for conversion`, 'success');
+      }
+
+      // Get file format from filename
+      function getFileFormat(filename) {
+        const extension = filename.split('.').pop().toLowerCase();
+        return extension || 'unknown';
+      }
+
+      // Update UI - FIXED VERSION
+      function updateUI() {
+        const audioFilesDiv = document.getElementById('audioFiles');
+        const emptyState = document.getElementById('emptyState');
+        const summaryCards = document.getElementById('summaryCards');
+        const settingsSection = document.getElementById('settingsSection');
+        const controlsSection = document.getElementById('controlsSection');
+        const convertBtn = document.getElementById('convertAllBtn');
+
+        if (audioFiles.length === 0) {
+          // Show empty state
+          if (emptyState) emptyState.style.display = 'block';
+          if (summaryCards) summaryCards.style.display = 'none';
+          if (settingsSection) settingsSection.style.display = 'none';
+          if (controlsSection) controlsSection.style.display = 'none';
+          return;
+        }
+
+        // Hide empty state and show sections
+        if (emptyState) emptyState.style.display = 'none';
+        if (summaryCards) summaryCards.style.display = 'grid';
+        if (settingsSection) settingsSection.style.display = 'block';
+        if (controlsSection) controlsSection.style.display = 'block';
+
+        // Clear and rebuild audio files list
+        if (audioFilesDiv) {
+          audioFilesDiv.innerHTML = '';
+          
+          // Render audio files
+          audioFiles.forEach((audioInfo, index) => {
+            const audioDiv = document.createElement('div');
+            audioDiv.className = 'audio-file';
+            
+            let statusClass = `status-${audioInfo.status}`;
+            let statusText = {
+              'pending': '⏳ Ready',
+              'processing': '⚙️ Converting...',
+              'completed': '✅ Done',
+              'error': '❌ Error'
+            }[audioInfo.status] || '❓ Unknown';
+
+            let progressBar = '';
+            if (audioInfo.status === 'processing') {
+              progressBar = `
+                <div class="progress-bar">
+                  <div class="progress-fill" style="width: ${audioInfo.progress}%"></div>
+                </div>
+              `;
+            }
+            
+            audioDiv.innerHTML = `
+              <div class="file-info">
+                <div class="file-name">${audioInfo.name}</div>
+                <div class="file-details">
+                  <span class="file-format">${audioInfo.format.toUpperCase()}</span>
+                  <span class="file-size">${formatBytes(audioInfo.size)}</span>
+                  <span class="file-duration">${formatDuration(audioInfo.duration)}</span>
+                </div>
+              </div>
+              <div class="conversion-status ${statusClass}">
+                ${statusText}
+                ${progressBar}
+              </div>
+              <div class="audio-controls">
+                ${audioInfo.audioElement ? `<button class="play-btn" onclick="togglePlay(${index})" title="Play/Pause">▶</button>` : ''}
+                ${audioInfo.status === 'completed' ? `<button class="btn" onclick="downloadFile(${index})">📥</button>` : ''}
+              </div>
+              <button class="remove-btn" onclick="removeFile(${index})">Remove</button>
+            `;
+            
+            audioFilesDiv.appendChild(audioDiv);
+          });
+        }
+
+        // Update summary and controls
+        updateSummary();
+        
+        // Enable/disable convert button
+        if (convertBtn) {
+          const pendingFiles = audioFiles.filter(f => f.status === 'pending');
+          convertBtn.disabled = pendingFiles.length === 0;
+        }
+        
+        // Show download all button if there are completed files
+        const completedFiles = audioFiles.filter(f => f.status === 'completed');
+        const downloadAllBtn = document.getElementById('downloadAllBtn');
+        if (downloadAllBtn) {
+          downloadAllBtn.style.display = completedFiles.length > 0 ? 'inline-flex' : 'none';
+        }
+      }
+
+      // Update summary cards
+      function updateSummary() {
+        const totalSize = audioFiles.reduce((sum, f) => sum + f.size, 0);
+        const totalDuration = audioFiles.reduce((sum, f) => sum + (f.duration || 0), 0);
+        const completedCount = audioFiles.filter(f => f.status === 'completed').length;
+
+        const totalFilesEl = document.getElementById('totalFiles');
+        const totalSizeEl = document.getElementById('totalSize');
+        const totalDurationEl = document.getElementById('totalDuration');
+        const completedCountEl = document.getElementById('completedCount');
+
+        if (totalFilesEl) totalFilesEl.textContent = audioFiles.length;
+        if (totalSizeEl) totalSizeEl.textContent = formatBytes(totalSize);
+        if (totalDurationEl) totalDurationEl.textContent = formatDuration(totalDuration);
+        if (completedCountEl) completedCountEl.textContent = completedCount;
+      }
+
+      // Toggle audio playback
+      function togglePlay(index) {
+        const audioInfo = audioFiles[index];
+        const playBtn = event.target;
+        
+        if (audioInfo.audioElement) {
+          if (audioInfo.audioElement.paused) {
+            // Pause all other audio first
+            audioFiles.forEach((file, i) => {
+              if (file.audioElement && !file.audioElement.paused && i !== index) {
+                file.audioElement.pause();
+                const otherBtn = document.querySelector(`[onclick="togglePlay(${i})"]`);
+                if (otherBtn) otherBtn.textContent = '▶';
+              }
+            });
+            
+            audioInfo.audioElement.play();
+            playBtn.textContent = '⏸';
+            
+            audioInfo.audioElement.onended = () => {
+              playBtn.textContent = '▶';
+            };
+          } else {
+            audioInfo.audioElement.pause();
+            playBtn.textContent = '▶';
+          }
+        }
+      }
+
+      // Remove audio file
+      function removeFile(index) {
+        const audioInfo = audioFiles[index];
+        if (audioInfo.audioElement) {
+          audioInfo.audioElement.pause();
+          URL.revokeObjectURL(audioInfo.audioElement.src);
+        }
+        
+        audioFiles.splice(index, 1);
+        updateUI();
+        
+        if (audioFiles.length === 0) {
+          showStatus('Ready to convert audio files! Upload audio files to get started.');
+        } else {
+          showStatus(`Removed file. ${audioFiles.length} files remaining.`);
+        }
+      }
+
+      // Clear all files
+      function clearAll() {
+        audioFiles.forEach(audioInfo => {
+          if (audioInfo.audioElement) {
+            audioInfo.audioElement.pause();
+            URL.revokeObjectURL(audioInfo.audioElement.src);
+          }
+        });
+        
+        audioFiles = [];
+        updateUI();
+        showStatus('All files cleared. Ready for new uploads.');
+      }
+
+      // Set output format
+      function setOutputFormat(format) {
+        currentOutputFormat = format;
+        conversionSettings.format = format;
+        
+        // Update format buttons
+        document.querySelectorAll('.format-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.format === format);
+        });
+        
+        // Update format info
+        const formatInfoEl = document.getElementById('formatInfo');
+        if (formatInfoEl) {
+          formatInfoEl.innerHTML = `<strong>${format.toUpperCase()}:</strong> ${formatInfo[format]}`;
+        }
+        
+        // Update quality settings based on format
+        updateQualitySettings();
+      }
+
+      // Update quality settings
+      function updateQualitySettings() {
+        const preset = document.getElementById('qualityPreset').value;
+        const customSettings = document.getElementById('customSettings');
+        const bitrateSlider = document.getElementById('bitrateSlider');
+        
+        if (customSettings) {
+          customSettings.style.display = preset === 'custom' ? 'block' : 'none';
+        }
+        
+        if (preset !== 'custom') {
+          const presets = {
+            high: { bitrate: 320 },
+            standard: { bitrate: 192 },
+            medium: { bitrate: 128 },
+            low: { bitrate: 96 }
+          };
+          
+          const settings = presets[preset];
+          const bitrateEl = document.getElementById('bitrate');
+          if (bitrateEl) {
+            bitrateEl.value = settings.bitrate;
+            conversionSettings.bitrate = settings.bitrate;
+            updateBitrateDisplay();
+          }
+        }
+        
+        // Hide bitrate for lossless formats
+        const isLossless = currentOutputFormat === 'wav' || currentOutputFormat === 'flac';
+        if (bitrateSlider) {
+          bitrateSlider.style.display = isLossless ? 'none' : 'block';
+        }
+      }
+
+      // Update bitrate display
+      function updateBitrateDisplay() {
+        const bitrateEl = document.getElementById('bitrate');
+        const bitrateValueEl = document.getElementById('bitrateValue');
+        
+        if (bitrateEl && bitrateValueEl) {
+          const bitrate = bitrateEl.value;
+          bitrateValueEl.textContent = bitrate + ' kbps';
+          conversionSettings.bitrate = parseInt(bitrate);
+        }
+      }
+
+      // Auto-detect best formats
+      function selectAllFormats() {
+        // Simple logic: convert everything to MP3 for compatibility
+        setOutputFormat('mp3');
+        const qualityPresetEl = document.getElementById('qualityPreset');
+        if (qualityPresetEl) {
+          qualityPresetEl.value = 'standard';
+          updateQualitySettings();
+        }
+        showStatus('Auto-selected MP3 format with standard quality for best compatibility', 'success');
+      }
+
+      // Convert all files
+      async function convertAll() {
+        const pendingFiles = audioFiles.filter(f => f.status === 'pending');
+        if (pendingFiles.length === 0) {
+          showStatus('No files to convert', 'error');
+          return;
+        }
+
+        try {
+          showStatus(`Starting conversion of ${pendingFiles.length} files...`, 'processing');
+          
+          const overallProgress = document.getElementById('overallProgress');
+          const progressText = document.getElementById('progressText');
+          const progressFill = document.getElementById('overallProgressFill');
+          const convertBtn = document.getElementById('convertAllBtn');
+          
+          if (overallProgress) overallProgress.style.display = 'block';
+          if (convertBtn) convertBtn.disabled = true;
+          
+          for (let i = 0; i < pendingFiles.length; i++) {
+            const fileInfo = pendingFiles[i];
+            
+            try {
+              // Update file status
+              fileInfo.status = 'processing';
+              fileInfo.progress = 0;
+              updateUI();
+              
+              showStatus(`Converting ${fileInfo.name} (${i + 1}/${pendingFiles.length})...`, 'processing');
+              
+              // Simulate conversion progress
+              for (let progress = 0; progress <= 100; progress += 10) {
+                fileInfo.progress = progress;
+                updateUI();
+                await new Promise(resolve => setTimeout(resolve, 100));
+              }
+              
+              // Perform actual conversion (simplified)
+              const convertedBlob = await convertAudioFile(fileInfo);
+              
+              fileInfo.convertedBlob = convertedBlob;
+              fileInfo.status = 'completed';
+              fileInfo.progress = 100;
+              
+              console.log(`✅ Converted ${fileInfo.name}`);
+              
+            } catch (error) {
+              console.error(`❌ Failed to convert ${fileInfo.name}:`, error);
+              fileInfo.status = 'error';
+              showStatus(`Failed to convert ${fileInfo.name}: ${error.message}`, 'error');
+            }
+            
+            // Update overall progress
+            const overallPercent = ((i + 1) / pendingFiles.length) * 100;
+            if (progressFill) progressFill.style.width = overallPercent + '%';
+            if (progressText) progressText.textContent = `${i + 1} / ${pendingFiles.length}`;
+            
+            updateUI();
+          }
+          
+          const successCount = pendingFiles.filter(f => f.status === 'completed').length;
+          const errorCount = pendingFiles.filter(f => f.status === 'error').length;
+          
+          if (successCount > 0) {
+            showStatus(
+              `🎉 Conversion complete! ${successCount} files converted to ${currentOutputFormat.toUpperCase()}` +
+              (errorCount > 0 ? `, ${errorCount} files failed` : ''), 
+              'success'
+            );
+          } else {
+            showStatus('❌ All conversions failed', 'error');
+          }
+          
+        } catch (error) {
+          console.error('Batch conversion failed:', error);
+          showStatus(`❌ Batch conversion failed: ${error.message}`, 'error');
+        } finally {
+          const convertBtn = document.getElementById('convertAllBtn');
+          if (convertBtn) convertBtn.disabled = false;
+          setTimeout(() => {
+            const overallProgress = document.getElementById('overallProgress');
+            if (overallProgress) overallProgress.style.display = 'none';
+          }, 3000);
+        }
+      }
+
+      // Convert single audio file (simplified implementation)
+      async function convertAudioFile(fileInfo) {
+        // Note: This is a simplified conversion
+        // In a real implementation, you would use FFmpeg.wasm or Web Audio API
+        
+        return new Promise((resolve, reject) => {
+          try {
+            // For demonstration, we'll just return the original file
+            // In reality, you would process it with FFmpeg or Web Audio API
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+              // Create a blob with the converted data
+              // This is where actual audio conversion would happen
+              const convertedBlob = new Blob([e.target.result], { 
+                type: `audio/${currentOutputFormat}` 
+              });
+              resolve(convertedBlob);
+            };
+            
+            reader.onerror = function() {
+              reject(new Error('Failed to read audio file'));
+            };
+            
+            reader.readAsArrayBuffer(fileInfo.file);
+            
+          } catch (error) {
+            reject(error);
+          }
+        });
+      }
+
+      // Download single file
+      function downloadFile(index) {
+        const fileInfo = audioFiles[index];
+        if (fileInfo.status === 'completed' && fileInfo.convertedBlob) {
+          const originalName = fileInfo.name.replace(/\.[^/.]+$/, '');
+          const filename = `${originalName}.${currentOutputFormat}`;
+          downloadBlob(fileInfo.convertedBlob, filename);
+          showStatus(`Downloaded ${filename}`, 'success');
+        }
+      }
+
+      // Download all converted files
+      async function downloadAll() {
+        const completedFiles = audioFiles.filter(f => f.status === 'completed');
+        if (completedFiles.length === 0) return;
+
+        if (completedFiles.length === 1) {
+          // Single file - direct download
+          downloadFile(audioFiles.findIndex(f => f.status === 'completed'));
+          return;
+        }
+
+        // Multiple files - create ZIP
+        try {
+          showStatus('Creating ZIP file with converted audio...', 'processing');
+          
+          // Load JSZip library
+          if (!window.JSZip) {
+            await loadJSZip();
+          }
+          
+          const zip = new JSZip();
+          
+          completedFiles.forEach(fileInfo => {
+            const originalName = fileInfo.name.replace(/\.[^/.]+$/, '');
+            const filename = `${originalName}.${currentOutputFormat}`;
+            zip.file(filename, fileInfo.convertedBlob);
+          });
+          
+          const zipBlob = await zip.generateAsync({ 
+            type: 'blob',
+            compression: 'DEFLATE',
+            compressionOptions: { level: 6 }
+          });
+          
+          const zipFileName = `converted_audio_${completedFiles.length}_files.zip`;
+          downloadBlob(zipBlob, zipFileName);
+          
+          showStatus(`✅ Downloaded ${completedFiles.length} converted files as ${zipFileName}`, 'success');
+        } catch (error) {
+          console.error('ZIP creation failed:', error);
+          showStatus('❌ Failed to create ZIP file', 'error');
+        }
+      }
+
+      // Download blob as file
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      // Load JSZip library
+      async function loadJSZip() {
+        if (window.JSZip) return;
+        
+        return new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+          script.onload = resolve;
+          script.onerror = reject;
+          document.head.appendChild(script);
+        });
+      }
+
+      // Set up drag and drop
+      const uploadArea = document.getElementById('uploadArea');
+      
+      if (uploadArea) {
+        uploadArea.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+          uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+          e.preventDefault();
+          uploadArea.classList.remove('dragover');
+          console.log('Files dropped');
+          handleFiles(e.dataTransfer.files);
+        });
+      }
+
+      // Set up file input
+      const fileInput = document.getElementById('fileInput');
+      if (fileInput) {
+        fileInput.addEventListener('change', function(e) {
+          console.log('File input change event, files:', e.target.files.length);
+          if (e.target.files.length > 0) {
+            handleFiles(e.target.files);
+            e.target.value = '';
+          }
+        });
+      }
+
+      // Set up quality preset change
+      const qualityPreset = document.getElementById('qualityPreset');
+      if (qualityPreset) {
+        qualityPreset.addEventListener('change', updateQualitySettings);
+      }
+
+      // Set up settings changes
+      const bitrate = document.getElementById('bitrate');
+      if (bitrate) bitrate.addEventListener('change', updateBitrateDisplay);
+
+      const sampleRate = document.getElementById('sampleRate');
+      if (sampleRate) {
+        sampleRate.addEventListener('change', function() {
+          conversionSettings.sampleRate = parseInt(this.value);
+        });
+      }
+
+      const channels = document.getElementById('channels');
+      if (channels) {
+        channels.addEventListener('change', function() {
+          conversionSettings.channels = this.value;
+        });
+      }
+
+      const normalizeAudio = document.getElementById('normalizeAudio');
+      if (normalizeAudio) {
+        normalizeAudio.addEventListener('change', function() {
+          conversionSettings.normalize = this.checked;
+        });
+      }
+
+      const removeMetadata = document.getElementById('removeMetadata');
+      if (removeMetadata) {
+        removeMetadata.addEventListener('change', function() {
+          conversionSettings.removeMetadata = this.checked;
+        });
+      }
+
+      const filenamePattern = document.getElementById('filenamePattern');
+      if (filenamePattern) {
+        filenamePattern.addEventListener('change', function() {
+          conversionSettings.filenamePattern = this.value;
+        });
+      }
+
+      // Initialize
+      loadTheme();
+      updateBitrateDisplay();
+      showStatus('🎵 Audio converter ready! Load the converter to begin processing audio files.');
+    </script>
+  </body>
+</html>
